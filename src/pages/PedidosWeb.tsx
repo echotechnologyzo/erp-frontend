@@ -24,6 +24,16 @@ const EST = (id: string) => ESTADOS.find((e) => e.id === id) ?? { id, texto: id,
 
 const TAM = 20;
 
+// Origen del pedido según la tienda (de qué pauta llegó el cliente).
+const ORIGENES: Record<string, { texto: string; color: string }> = {
+  FB: { texto: "Facebook/IG", color: "#1877F2" },
+  GG: { texto: "Google Ads", color: "#EA4335" },
+  GS: { texto: "Google gratis", color: "#34A853" },
+};
+function ORIGEN(canal?: string | null) {
+  return (canal && ORIGENES[canal]) || { texto: "Orgánico", color: "#94a3b8" };
+}
+
 function waLink(tel: string, nombre: string, ref: string, total: number, estado: string): string {
   const soloDig = tel.replace(/\D/g, "");
   const numero = soloDig.startsWith("57") ? soloDig : `57${soloDig}`;
@@ -286,6 +296,7 @@ export function PedidosWeb() {
                 <th style={th}>Ciudad</th>
                 <th style={th}>Total</th>
                 <th style={th}>Pago</th>
+                <th style={th}>Origen</th>
                 <th style={th}>Estado</th>
                 <th style={th}></th>
               </tr>
@@ -312,6 +323,14 @@ export function PedidosWeb() {
                       <td style={td}>{p.envio.ciudad}</td>
                       <td style={{ ...td, fontWeight: 700, whiteSpace: "nowrap" }}>{pesos(p.total)}</td>
                       <td style={td}>{p.metodoPago === "WOMPI" ? "En línea" : "Contraentrega"}</td>
+                      <td style={td} title={[p.origen?.campana, p.origen?.anuncio].filter(Boolean).join(" · ") || undefined}>
+                        <span style={{ ...badge, background: ORIGEN(p.origen?.canal).color }}>{ORIGEN(p.origen?.canal).texto}</span>
+                        {p.origen?.anuncio && (
+                          <div style={{ color: "#64748b", fontSize: 11, marginTop: 2, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {p.origen.anuncio}
+                          </div>
+                        )}
+                      </td>
                       <td style={td}>
                         <span style={{ ...badge, background: EST(p.estado).color }}>{EST(p.estado).texto}</span>
                       </td>
@@ -337,7 +356,7 @@ export function PedidosWeb() {
                     </tr>
                     {expandido === p.referencia && (
                       <tr style={{ background: "#f8fafc" }}>
-                        <td colSpan={8} style={{ padding: 16 }}>
+                        <td colSpan={9} style={{ padding: 16 }}>
                           <div style={{ display: "flex", flexWrap: "wrap", gap: 24 }}>
                             <div>
                               <strong>Productos</strong>

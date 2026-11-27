@@ -879,6 +879,8 @@ export interface PedidoWeb {
   wompi: { transactionId: string | null; estado: string | null; pagadoEn: string | null };
   items: PedidoItemWeb[];
   observacion: string | null;
+  // Origen del cliente: FB, GG (Google Ads), GS (Google gratis) o null (orgánico).
+  origen?: { canal: string | null; campana: string | null; anuncio: string | null };
   tieneGuia: boolean;
   creadoEn: string;
   actualizadoEn: string;
