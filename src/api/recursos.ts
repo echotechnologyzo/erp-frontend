@@ -939,9 +939,10 @@ export const pedidosWebApi = {
       method: "PATCH",
       body: JSON.stringify({ estado }),
     }),
-  generarGuia: (referencia: string) =>
+  generarGuia: (referencia: string, sedeOrigenId?: string) =>
     api<PedidoWeb & { guia: GuiaPedido }>(`/pedidos/${encodeURIComponent(referencia)}/generar-guia`, {
       method: "POST",
+      body: JSON.stringify(sedeOrigenId ? { sedeOrigenId } : {}),
     }),
 };
 export interface GuiaPedido {

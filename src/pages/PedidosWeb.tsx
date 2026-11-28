@@ -5,7 +5,11 @@
 // para hacer seguimiento. También permite cambiar el estado del pedido.
 // ==========================================================================
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { pedidosWebApi, type PedidoWeb, type GuiaPedido } from "../api/recursos";
+import { pedidosWebApi, catalogosApi, type PedidoWeb, type GuiaPedido, type Sede } from "../api/recursos";
+
+// Sedes (origen del envío): se piden una sola vez y se comparten entre filas.
+let _sedesCache: Promise<Sede[]> | null = null;
+const getSedes = () => (_sedesCache ??= catalogosApi.sedes());
 
 const pesos = (v: number) => "$" + Math.round(Number(v)).toLocaleString("es-CO");
 const fechaHora = (s: string) =>
@@ -74,6 +78,17 @@ function BotonGuia({ p, onDone }: { p: PedidoWeb; onDone: () => void }) {
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guia, setGuia] = useState<GuiaPedido | null>(null);
+  const [sedes, setSedes] = useState<Sede[]>([]);
+  const [sedeId, setSedeId] = useState(""); // origen; vacío = Medellín (por defecto en el backend)
+
+  useEffect(() => {
+    getSedes().then((ss) => {
+      setSedes(ss);
+      // Preseleccionar Medellín como origen por defecto.
+      const med = ss.find((s) => s.nombre.toLowerCase().includes("medell"));
+      if (med) setSedeId(med.id);
+    });
+  }, []);
 
   if (p.zonaEnvio !== "NACIONAL") {
     return (
@@ -87,11 +102,12 @@ function BotonGuia({ p, onDone }: { p: PedidoWeb; onDone: () => void }) {
   }
 
   async function generar() {
-    if (!window.confirm(`¿Generar la guía de Skydropx para ${p.referencia}?\nEsto crea un envío REAL con la transportadora.`)) return;
+    const sedeNombre = sedes.find((s) => s.id === sedeId)?.nombre ?? "Medellín";
+    if (!window.confirm(`¿Generar la guía de Skydropx para ${p.referencia}?\nSe despacha desde: ${sedeNombre}.\nEsto crea un envío REAL con la transportadora.`)) return;
     setCargando(true);
     setError(null);
     try {
-      const res = await pedidosWebApi.generarGuia(p.referencia);
+      const res = await pedidosWebApi.generarGuia(p.referencia, sedeId || undefined);
       setGuia(res.guia);
       onDone();
     } catch (e) {
@@ -107,9 +123,21 @@ function BotonGuia({ p, onDone }: { p: PedidoWeb; onDone: () => void }) {
       <strong>Guía</strong>
       <div style={{ marginTop: 6 }}>
         {!ya && (
-          <button type="button" className="btn-secundario" disabled={cargando} onClick={generar}>
-            {cargando ? "Generando…" : "🏷️ Generar guía"}
-          </button>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+            {sedes.length > 1 && (
+              <label style={{ fontSize: 12, color: "#64748b" }}>
+                Despachar desde:{" "}
+                <select value={sedeId} onChange={(e) => setSedeId(e.target.value)} style={{ fontSize: 13, padding: "3px 6px" }}>
+                  {sedes.map((s) => (
+                    <option key={s.id} value={s.id}>{s.nombre}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button type="button" className="btn-secundario" disabled={cargando} onClick={generar}>
+              {cargando ? "Generando…" : "🏷️ Generar guía"}
+            </button>
+          </div>
         )}
         {guia && (
           <div style={{ fontSize: 13, marginTop: 6, lineHeight: 1.6 }}>
