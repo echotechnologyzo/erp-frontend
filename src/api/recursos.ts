@@ -885,6 +885,41 @@ export interface PedidoWeb {
   creadoEn: string;
   actualizadoEn: string;
 }
+// --- Facebook Marketplace (panel de publicación manual asistida) ---
+export interface ItemMarketplace {
+  slug: string;
+  nombre: string;
+  categoria: string | null;
+  foto: string | null;
+  precio: number;
+  disponible: boolean;
+  colores: string[];
+  titulo: string;
+  descripcion: string;
+  publicacion: {
+    activa: boolean;
+    publicadoEn: string | null;
+    renovadoEn: string | null;
+    precioPublicado: number | null;
+    diasDesdeRenovacion: number | null;
+  } | null;
+  accion: "PUBLICAR" | "RENOVAR" | "PRECIO" | "PAUSAR" | "REACTIVAR" | "OK" | "AGOTADO";
+}
+export interface ListadoMarketplace {
+  ciudad: string;
+  diasRenovar: number;
+  resumen: Record<ItemMarketplace["accion"], number>;
+  datos: ItemMarketplace[];
+}
+export const marketplaceApi = {
+  listar: (ciudad = "Medellin") => api<ListadoMarketplace>(`/marketplace?ciudad=${encodeURIComponent(ciudad)}`),
+  registrar: (slug: string, ciudad: string, hecho: "publicado" | "renovado" | "precio" | "pausado") =>
+    api<{ ok: boolean }>(`/marketplace/${encodeURIComponent(slug)}`, {
+      method: "POST",
+      body: JSON.stringify({ ciudad, hecho }),
+    }),
+};
+
 export interface ListadoPedidos {
   total: number;
   pagina: number;
