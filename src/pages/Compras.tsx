@@ -489,10 +489,18 @@ function ModalCrearCompra({
 
   return (
     <div className="modal-fondo">
-      <div className="modal" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal"
+        style={{ maxWidth: 760, maxHeight: "92vh", display: "flex", flexDirection: "column" }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <h2>+ Crear remisión de compra</h2>
-        <form onSubmit={onSubmit}>
-          {error && <div className="alerta-error">{error}</div>}
+        <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+          {/* Zona desplazable: con muchos conceptos (p. ej. al importar un Excel
+              grande) el contenido crece más que la pantalla; aquí se hace scroll
+              y los botones de abajo quedan SIEMPRE visibles. */}
+          <div style={{ overflowY: "auto", minHeight: 0, flex: 1, paddingRight: 4 }}>
+            {error && <div className="alerta-error">{error}</div>}
 
           <div className="grid-2">
             <div className="campo">
@@ -580,10 +588,11 @@ function ModalCrearCompra({
           ))}
           <button type="button" className="btn-secundario" onClick={agregarItem}>+ Agregar artículo</button>
 
-          <div className="total-neto">TOTAL NETO: <strong>{moneda(total)}</strong></div>
-          <p className="muted">Moneda: COP · Forma de pago: Contado</p>
+            <div className="total-neto">TOTAL NETO: <strong>{moneda(total)}</strong></div>
+            <p className="muted">Moneda: COP · Forma de pago: Contado</p>
+          </div>
 
-          <div className="modal-acciones">
+          <div className="modal-acciones" style={{ marginTop: 12 }}>
             <button type="button" className="btn-secundario" onClick={onCerrar}>Cancelar</button>
             <button type="submit" className="btn-primario" style={{ width: "auto" }} disabled={guardando}>
               {guardando ? "Guardando…" : "Crear remisión de compra"}
