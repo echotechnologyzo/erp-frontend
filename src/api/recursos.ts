@@ -877,6 +877,8 @@ export const skydropxApi = {
   seguimientos: () => api<Envio[]>("/skydropx/seguimientos"),
   alertas: () => api<Alertas>("/skydropx/alertas"),
   regenerarAlertas: () => api<Alertas>("/skydropx/alertas/regenerar", { method: "POST" }),
+  actualizarEnvio: (envioId: string, cambios: { estado?: string; descartado?: boolean }) =>
+    api<Envio>(`/skydropx/envios/${envioId}`, { method: "PATCH", body: JSON.stringify(cambios) }),
   rastrear: (envioId: string) => api<Envio>(`/skydropx/envios/${envioId}/rastrear`),
   actualizarEstados: () =>
     api<{ id: string; estado: string }[]>("/skydropx/actualizar-estados", { method: "POST" }),

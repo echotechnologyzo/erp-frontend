@@ -356,6 +356,7 @@ function VigiaEnvios({ onActualizado }: { onActualizado?: () => void }) {
   const [alertas, setAlertas] = useState<Alertas | null>(null);
   const [cargando, setCargando] = useState(true);
   const [regenerando, setRegenerando] = useState(false);
+  const [procesandoId, setProcesandoId] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
   async function cargar() {
@@ -380,6 +381,21 @@ function VigiaEnvios({ onActualizado }: { onActualizado?: () => void }) {
       setErr(e instanceof Error ? e.message : "Error al actualizar las alertas.");
     } finally {
       setRegenerando(false);
+    }
+  }
+
+  // Acción manual por guía: cambiar estado o descartar del vigía.
+  async function accionEnvio(id: string, cambios: { estado?: string; descartado?: boolean }) {
+    setProcesandoId(id);
+    setErr(null);
+    try {
+      await skydropxApi.actualizarEnvio(id, cambios);
+      await cargar();        // re-clasifica las alertas
+      onActualizado?.();     // refresca la tabla principal
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "No se pudo actualizar la guía.");
+    } finally {
+      setProcesandoId(null);
     }
   }
 
@@ -472,6 +488,32 @@ function VigiaEnvios({ onActualizado }: { onActualizado?: () => void }) {
                   {a.guiaUrl && (
                     <a href={a.guiaUrl} target="_blank" rel="noreferrer" style={{ color: "var(--primario)", fontSize: 13 }}>PDF</a>
                   )}
+                  {/* Acciones manuales */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginLeft: "auto" }}>
+                    <select
+                      className="campo-input"
+                      style={{ width: "auto", padding: "4px 8px", fontSize: 12, height: "auto" }}
+                      value=""
+                      disabled={procesandoId === a.id}
+                      onChange={(e) => { if (e.target.value) accionEnvio(a.id, { estado: e.target.value }); }}
+                      title="Cambiar el estado a mano (el sync no lo revierte)"
+                    >
+                      <option value="">Cambiar a…</option>
+                      <option value="en_transito">En tránsito</option>
+                      <option value="entregado">Entregado</option>
+                      <option value="pendiente_recoleccion">Pendiente recolección</option>
+                      <option value="cancelado">Cancelado</option>
+                    </select>
+                    <button
+                      className="btn-secundario"
+                      style={{ width: "auto", padding: "4px 10px", fontSize: 12 }}
+                      disabled={procesandoId === a.id}
+                      onClick={() => accionEnvio(a.id, { descartado: true })}
+                      title="Quitar esta guía del vigía (no la borra; sigue en la tabla de abajo)"
+                    >
+                      {procesandoId === a.id ? "…" : "Descartar"}
+                    </button>
+                  </div>
                 </div>
               ))}
               {accionables.length > 10 && (
