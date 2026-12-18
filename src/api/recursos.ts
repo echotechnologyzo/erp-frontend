@@ -835,8 +835,48 @@ export interface Envio {
   remision?: EnvioRemisionResumen;
 }
 
+// --- Vigía de envíos: alertas por demora + resumen IA ---
+export interface AlertaEnvio {
+  id: string;
+  skydropxId: string;
+  tracking: string;
+  carrier: string;
+  estado: string;
+  destinatario: string | null;
+  ciudad: string | null;
+  origen: string | null;
+  dias: number;
+  guiaUrl: string | null;
+  contraentrega: boolean;
+  monto: number | null;
+  documento: string | null;
+  severidad: "alta" | "media" | "ok";
+}
+
+export interface Alertas {
+  generadoEn: string;
+  conteos: {
+    demoradosRecoleccion: number;
+    demoradosTransito: number;
+    novedades: number;
+    entregadosRecientes: number;
+    porRecolectar: number;
+    enTransito: number;
+  };
+  demoradosRecoleccion: AlertaEnvio[];
+  demoradosTransito: AlertaEnvio[];
+  novedades: AlertaEnvio[];
+  entregadosRecientes: AlertaEnvio[];
+  porRecolectar: AlertaEnvio[];
+  enTransito: AlertaEnvio[];
+  resumenIA: string | null;
+  resumenIAEn: string | null;
+}
+
 export const skydropxApi = {
   seguimientos: () => api<Envio[]>("/skydropx/seguimientos"),
+  alertas: () => api<Alertas>("/skydropx/alertas"),
+  regenerarAlertas: () => api<Alertas>("/skydropx/alertas/regenerar", { method: "POST" }),
   rastrear: (envioId: string) => api<Envio>(`/skydropx/envios/${envioId}/rastrear`),
   actualizarEstados: () =>
     api<{ id: string; estado: string }[]>("/skydropx/actualizar-estados", { method: "POST" }),

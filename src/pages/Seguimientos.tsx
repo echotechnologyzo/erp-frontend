@@ -4,7 +4,7 @@
 // requieren atención (novedad, pendiente más de 2 días, etc.).
 // ==========================================================================
 import { useEffect, useState } from "react";
-import { skydropxApi, remisionesApi, type Envio, type Remision } from "../api/recursos";
+import { skydropxApi, remisionesApi, type Envio, type Remision, type Alertas, type AlertaEnvio } from "../api/recursos";
 
 const ESTADO_LABEL: Record<string, { texto: string; color: string }> = {
   pendiente_recoleccion: { texto: "Pendiente recolección", color: "#f59e0b" },
@@ -144,6 +144,9 @@ export function Seguimientos() {
       </div>
 
       {error && <div className="alerta-error">{error}</div>}
+
+      {/* Vigía de envíos: alertas por demora + resumen IA */}
+      <VigiaEnvios onActualizado={cargar} />
 
       {/* Resumen rápido */}
       <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap" }}>
@@ -329,6 +332,170 @@ export function Seguimientos() {
         </div>
       )}
     </div>
+  );
+}
+
+// --------------------------------------------------------------------------
+// Vigía de envíos: tarjeta con el resumen IA + las guías que requieren acción.
+// --------------------------------------------------------------------------
+const SEV_COLOR: Record<AlertaEnvio["severidad"], string> = {
+  alta: "#ef4444", media: "#f59e0b", ok: "#22c55e",
+};
+
+function haceCuanto(iso: string | null): string {
+  if (!iso) return "nunca";
+  const min = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "hace un momento";
+  if (min < 60) return `hace ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `hace ${h} h`;
+  return `hace ${Math.floor(h / 24)} d`;
+}
+
+function VigiaEnvios({ onActualizado }: { onActualizado?: () => void }) {
+  const [alertas, setAlertas] = useState<Alertas | null>(null);
+  const [cargando, setCargando] = useState(true);
+  const [regenerando, setRegenerando] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function cargar() {
+    setCargando(true);
+    try {
+      setAlertas(await skydropxApi.alertas());
+      setErr(null);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "No se pudieron cargar las alertas.");
+    } finally {
+      setCargando(false);
+    }
+  }
+
+  async function regenerar() {
+    setRegenerando(true);
+    setErr(null);
+    try {
+      setAlertas(await skydropxApi.regenerarAlertas());
+      onActualizado?.();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Error al actualizar las alertas.");
+    } finally {
+      setRegenerando(false);
+    }
+  }
+
+  useEffect(() => { cargar(); }, []);
+
+  // Guías que requieren acción: demorados + novedades, lo más urgente primero.
+  const accionables: AlertaEnvio[] = alertas
+    ? [...alertas.novedades, ...alertas.demoradosRecoleccion, ...alertas.demoradosTransito].sort(
+        (a, b) => (b.severidad === "alta" ? 1 : 0) - (a.severidad === "alta" ? 1 : 0) || b.dias - a.dias
+      )
+    : [];
+  const [verTodas, setVerTodas] = useState(false);
+  const visibles = verTodas ? accionables : accionables.slice(0, 10);
+
+  return (
+    <div style={{
+      background: "var(--superficie)", border: "1px solid var(--borde,#ddd)",
+      borderRadius: 12, padding: 18, marginBottom: 20,
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12, flexWrap: "wrap" }}>
+        <h2 style={{ fontSize: 18, margin: 0 }}>🚚 Vigía de envíos</h2>
+        {alertas && (
+          <span className="muted" style={{ fontSize: 12 }}>
+            Resumen IA {haceCuanto(alertas.resumenIAEn)}
+          </span>
+        )}
+        <button
+          className="btn-secundario"
+          style={{ width: "auto", marginLeft: "auto" }}
+          onClick={regenerar}
+          disabled={regenerando}
+          title="Refresca estados desde Skydropx y regenera el resumen con IA (puede tardar ~30s)."
+        >
+          {regenerando ? "Revisando guías…" : "Actualizar ahora"}
+        </button>
+      </div>
+
+      {err && <div className="alerta-error" style={{ marginBottom: 12 }}>{err}</div>}
+
+      {cargando ? (
+        <p className="muted" style={{ margin: 0 }}>Cargando alertas…</p>
+      ) : !alertas ? null : (
+        <>
+          {/* Chips de conteo */}
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+            <Chip color="#ef4444" texto="Sin recoger" n={alertas.conteos.demoradosRecoleccion} />
+            <Chip color="#ef4444" texto="Novedades" n={alertas.conteos.novedades} />
+            <Chip color="#f59e0b" texto="Demorados en tránsito" n={alertas.conteos.demoradosTransito} />
+            <Chip color="#3b82f6" texto="En tránsito (ok)" n={alertas.conteos.enTransito} />
+            <Chip color="#22c55e" texto="Entregados recientes" n={alertas.conteos.entregadosRecientes} />
+          </div>
+
+          {/* Briefing IA */}
+          {alertas.resumenIA ? (
+            <div style={{
+              background: "var(--fondo,#f8f9fa)", border: "1px solid var(--borde,#eee)",
+              borderRadius: 10, padding: "12px 16px", marginBottom: 14, whiteSpace: "pre-wrap",
+              fontSize: 14, lineHeight: 1.5,
+            }}>
+              {alertas.resumenIA}
+            </div>
+          ) : (
+            <p className="muted" style={{ fontSize: 13, marginTop: 0, marginBottom: 14 }}>
+              El resumen con IA se activa al configurar <code>ANTHROPIC_API_KEY</code> en el servidor.
+              Mientras tanto, estas son las guías que requieren acción:
+            </p>
+          )}
+
+          {/* Guías accionables */}
+          {accionables.length === 0 ? (
+            <p className="muted" style={{ margin: 0 }}>✅ Ninguna guía requiere acción. Todo al día.</p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {visibles.map((a) => (
+                <div key={a.id} style={{
+                  display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+                  padding: "8px 12px", borderRadius: 8,
+                  background: a.severidad === "alta" ? "rgba(239,68,68,0.06)" : "rgba(245,158,11,0.06)",
+                }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 999, background: SEV_COLOR[a.severidad], flexShrink: 0 }} />
+                  <span style={{ fontWeight: 600, minWidth: 44 }}>{a.dias}d</span>
+                  <span style={{ fontSize: 12, color: SEV_COLOR[a.severidad], fontWeight: 600, textTransform: "uppercase", minWidth: 110 }}>
+                    {a.estado === "novedad" ? "Novedad" : a.estado === "en_transito" ? "En tránsito" : "Sin recoger"}
+                  </span>
+                  <span style={{ flex: 1, minWidth: 180 }}>
+                    {a.destinatario ?? "—"} <span className="muted">· {a.ciudad ?? "—"}</span>
+                  </span>
+                  <span style={{ fontSize: 13, textTransform: "capitalize" }}>{a.carrier || "—"}</span>
+                  <span style={{ fontSize: 12 }}>{a.documento ?? <span className="muted">sin remisión</span>}</span>
+                  {a.guiaUrl && (
+                    <a href={a.guiaUrl} target="_blank" rel="noreferrer" style={{ color: "var(--primario)", fontSize: 13 }}>PDF</a>
+                  )}
+                </div>
+              ))}
+              {accionables.length > 10 && (
+                <button className="btn-secundario" style={{ width: "auto", alignSelf: "flex-start", marginTop: 4 }} onClick={() => setVerTodas((v) => !v)}>
+                  {verTodas ? "Ver menos" : `Ver todas (${accionables.length})`}
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Chip({ color, texto, n }: { color: string; texto: string; n: number }) {
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", gap: 6,
+      background: color + "18", color, borderRadius: 999, padding: "4px 12px",
+      fontSize: 13, fontWeight: 600,
+    }}>
+      <b style={{ fontSize: 15 }}>{n}</b> {texto}
+    </span>
   );
 }
 
