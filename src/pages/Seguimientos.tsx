@@ -68,8 +68,13 @@ export function Seguimientos() {
     setError(null);
     try {
       const r = await skydropxApi.sincronizar();
-      await cargar();
-      setError(`Sincronización completa: ${r.creados} nuevas, ${r.actualizados} actualizadas.`);
+      if (r.yaEnCurso) {
+        setError("Ya hay una sincronización en curso. Espera un momento y usa Refrescar.");
+      } else {
+        setError("Sincronización lanzada en segundo plano. Los envíos se actualizan en 1–2 min; usa Refrescar para ver los cambios.");
+        // Refresco automático tras un tiempo prudente (el sync corre en el servidor).
+        setTimeout(() => { void cargar(); }, 90000);
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Error al sincronizar.");
     } finally { setSincronizando(false); }
